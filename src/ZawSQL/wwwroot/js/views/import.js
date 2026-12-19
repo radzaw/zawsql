@@ -1,5 +1,5 @@
 // CSV / Excel import wizard: 1. file and how to read it, 2. target table and column mapping, 3. options, then a
-// batched import with progress. Parsing, conversion and inserting happen in the backend (Importer.cs).
+// batched import with progress. Parsing, conversion and inserting happen in the backend (src/importer).
 import { h, fmtNum, fmtBytes, debounce } from '../util.js';
 import { pickFile } from '../files.js';
 import { post, del, upload } from '../api.js';

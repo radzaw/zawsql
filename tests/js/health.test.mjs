@@ -5,7 +5,7 @@ import {
   analyze, redundantIndexes, intMax, parseVersion, verdict, reportHtml, reportFileName, CHECK_COUNT,
 } from '../../src/ZawSQL/wwwroot/js/healthlogic.js';
 
-// Facts collected by HealthReport.cs from MySQL 8.4 and MariaDB 11.4 (see HealthTests.cs, ZAWSQL_HEALTH_DUMP), with
+// Facts collected by the backend from MySQL 8.4 and MariaDB 11.4, with
 // planted problems: hc_nopk_* (no primary key, redundant index a_only), hc_myisam_*, hc_ai_* (TINYINT UNSIGNED
 // auto-increment at 240), hc_latin_* (latin1) and an account without a password (zt_hc_*).
 const load = name => JSON.parse(readFileSync(new URL(`./fixtures/health/${name}.json`, import.meta.url), 'utf8'));

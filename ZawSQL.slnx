@@ -1,8 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/ZawSQL/ZawSQL.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/ZawSQL.Tests/ZawSQL.Tests.csproj" />
-  </Folder>
-</Solution>

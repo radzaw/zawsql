@@ -1,5 +1,5 @@
 // Statement statistics: what each statement did on the server, from the session's status counters before and after it
-// (QueryStats.cs). Pure functions (no DOM), unit-tested in tests/js.
+// (query_stats.rs). Pure functions (no DOM), unit-tested in tests/js.
 
 const n = (c, k) => c?.[k] ?? 0;
 const fmt = v => Math.round(v).toLocaleString('en-US');

@@ -6,7 +6,7 @@ export const WINDOWS = [{ label: '1 min', ms: 60_000 }, { label: '5 min', ms: 30
 export const INTERVALS = [1, 2, 5, 10];
 
 // Each sample runs one SELECT (active queries) and two SHOW statements; subtract them so the monitor
-// doesn't show up as load. Keep in sync with ServerMonitor.cs.
+// doesn't show up as load. Keep in sync with server_monitor.rs.
 export const OWN = { select: 1, other: 2 };
 
 /**

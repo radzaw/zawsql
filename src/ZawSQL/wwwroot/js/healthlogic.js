@@ -1,5 +1,5 @@
 // Server health report: the checks (pure functions, no DOM), unit-tested in tests/js against facts captured from
-// MySQL and MariaDB. The backend (HealthReport.cs) only collects facts; everything that decides what is a problem,
+// MySQL and MariaDB. The backend (health_report.rs) only collects facts; everything that decides what is a problem,
 // how serious it is and how to fix it lives here.
 import { esc, fmtBytes, fmtNum, qi } from './util.js';
 import { fmtSeconds } from './insightlogic.js';

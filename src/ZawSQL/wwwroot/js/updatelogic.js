@@ -49,7 +49,7 @@ export function progressText(received, total) {
   return `${mb(received)} of ${mb(total)} MB (${Math.floor((received / total) * 100)}%)`;
 }
 
-/** Compares versions like 1.2.3, v1.10.0, 2.0.0-beta.1 (a pre-release sorts before its release), as Updater.cs does. */
+/** Compares versions like 1.2.3, v1.10.0, 2.0.0-beta.1 (a pre-release sorts before its release), as updater.rs does. */
 export function compareVersions(a, b) {
   const re = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?/;
   const va = re.exec(String(a).trim()), vb = re.exec(String(b).trim());

@@ -1,6 +1,6 @@
 // Small DOM and formatting helpers shared by all modules.
 
-/** Running in the native window (Photino injects window.external.sendMessage) rather than a browser. */
+/** Running in the native window (it provides window.external.sendMessage) rather than a browser. */
 export const NATIVE = typeof globalThis.window?.external?.sendMessage === 'function';
 
 /** Interface zoom levels in percent (Preferences, Tools › Zoom, Ctrl+= / Ctrl+-). */
