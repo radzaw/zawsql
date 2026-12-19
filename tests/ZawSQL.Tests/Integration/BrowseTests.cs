@@ -155,6 +155,33 @@ public class BrowseTests(TestDatabase t)
     }
 
     [DbFact]
+    public async Task Hidden_columns_are_left_out_of_the_select()
+    {
+        string Hide(params string[] names) => Uri.EscapeDataString(System.Text.Json.JsonSerializer.Serialize(names));
+        // The key stays (edits find rows by it); every table column is still described, `fetched` says which the rows hold.
+        var d = (await t.App.GetAsync($"/s/{t.Sid}/data?db={t.Db}&table=customers&order=id&limit=1&hide={Hide("id", "AVATAR", "notes", "nope")}")).Expect();
+        var fetched = d.GetProperty("fetched").EnumerateArray().Select(x => x.GetString()).ToList();
+        Assert.Contains("id", fetched);
+        Assert.DoesNotContain("avatar", fetched);
+        Assert.DoesNotContain("notes", fetched);
+        Assert.Contains("name", fetched);
+        Assert.Equal(fetched.Count, d.GetProperty("rows")[0].GetArrayLength());
+        var cols = d.GetProperty("columns").EnumerateArray().ToList();
+        Assert.Contains(cols, c => c.GetProperty("name").GetString() == "avatar" && c.GetProperty("kind").GetString() == "binary");
+        Assert.Equal("Alice", d.GetProperty("rows")[0][fetched.IndexOf("name")].GetString());
+
+        // Without a unique key every column is read (edits match on all of them); nothing hidden: SELECT * as before.
+        var logs = (await t.App.GetAsync($"/s/{t.Sid}/data?db={t.Db}&table=logs&hide={Hide("msg")}")).Expect();
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, logs.GetProperty("fetched").ValueKind);
+        Assert.Equal(3, logs.GetProperty("rows")[0].GetArrayLength());
+        var all = (await t.App.GetAsync($"/s/{t.Sid}/data?db={t.Db}&table=customers&limit=1")).Expect();
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, all.GetProperty("fetched").ValueKind);
+
+        var bad = await t.App.GetAsync($"/s/{t.Sid}/data?db={t.Db}&table=customers&hide=notjson");
+        Assert.False(bad.Ok);
+    }
+
+    [DbFact]
     public async Task Partitions_are_reported()
     {
         var p = (await t.App.GetAsync($"/s/{t.Sid}/table?db={t.Db}&table=sales")).Expect().GetProperty("partitions");

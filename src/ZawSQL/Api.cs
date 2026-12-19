@@ -59,6 +59,14 @@ public static class Api
 
     static Task<IResult> RunSync(Func<object?> body) => Run(_ => Task.FromResult(body()));
 
+    /// <summary>A JSON array of names (they may contain commas and edge spaces), case ignored; empty when missing.</summary>
+    static HashSet<string> ParseNames(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new(StringComparer.OrdinalIgnoreCase);
+        try { return new(JsonSerializer.Deserialize<string[]>(json) ?? [], StringComparer.OrdinalIgnoreCase); }
+        catch (JsonException) { throw new ApiException("Invalid column list."); }
+    }
+
     /// <summary>Runs a request on a fresh pooled metadata connection of the given session.</summary>
     static Task<IResult> Meta(ConnectionManager cm, string sid, CancellationToken ct, Func<MySqlConnection, DbSession, SqlLog, Task<object?>> body) =>
         Run(async log =>
@@ -279,11 +287,19 @@ public static class Api
         s.MapGet("/create", (string sid, string db, string type, string name, ConnectionManager cm, CancellationToken ct) => Meta(cm, sid, ct, async (c, _, log) =>
             new { code = await TableMeta.ShowCreateAsync(c, log, db, type, name, ct) }));
 
-        s.MapGet("/data", (string sid, string db, string table, int? offset, int? limit, string? order, string? dir, string? where,
+        // hide: a JSON array of column names the grid doesn't show; they are left out of the SELECT list. Key columns
+        // are always read (edits find rows by them), and a table without a unique key is read whole (edits match all columns).
+        s.MapGet("/data", (string sid, string db, string table, int? offset, int? limit, string? order, string? dir, string? where, string? hide,
             ConnectionManager cm, CancellationToken ct) => Meta(cm, sid, ct, async (c, ses, log) =>
         {
             var m = await TableMeta.LoadAsync(c, null, db, table, ct);
-            var sql = new StringBuilder($"SELECT * FROM {Db.Q(db, table)}");
+            var hidden = ParseNames(hide);
+            var fetched = m.Columns.Select(x => x.Name)
+                .Where(n => !hidden.Contains(n) || m.KeyColumns.Contains(n, StringComparer.OrdinalIgnoreCase))
+                .ToList();
+            var partial = hidden.Count > 0 && (m.IsView || m.KeySource != "none") && fetched.Count > 0 && fetched.Count < m.Columns.Count;
+            var list = partial ? string.Join(", ", fetched.Select(n => Db.Q(n))) : "*";
+            var sql = new StringBuilder($"SELECT {list} FROM {Db.Q(db, table)}");
             if (!string.IsNullOrWhiteSpace(where)) sql.Append(" WHERE (").Append(where).Append("\n)");
             if (!string.IsNullOrEmpty(order) && m.Columns.Any(x => x.Name == order))
                 sql.Append(" ORDER BY ").Append(Db.Q(order)).Append(dir == "desc" ? " DESC" : " ASC");
@@ -298,7 +314,21 @@ public static class Api
                 byName.TryGetValue(x.Name, out var mc);
                 return new { name = x.Name, kind = x.Kind, type = mc?.Type ?? x.Type.ToLowerInvariant(), nullable = mc?.Nullable ?? true, extra = mc?.Extra, comment = mc?.Comment, generated = mc?.IsGenerated ?? false };
             }).ToList();
-            return new { columns = cols, rows = rs.Rows, keyColumns = m.KeyColumns, keySource = m.KeySource, estimatedRows = m.EstimatedRows, isView = m.IsView };
+            if (partial)
+            {
+                // All of the table's columns, in table order, so the grid can offer the left-out ones; `fetched` says which the rows hold.
+                var kinds = rs.Columns.ToDictionary(x => x.Name, x => x.Kind, StringComparer.OrdinalIgnoreCase);
+                cols = m.Columns.Select(mc => new
+                {
+                    name = mc.Name, kind = kinds.TryGetValue(mc.Name, out var k) ? k : Values.KindOf(mc.Type), type = mc.Type, nullable = mc.Nullable,
+                    extra = mc.Extra, comment = mc.Comment, generated = mc.IsGenerated,
+                }).ToList();
+            }
+            return new
+            {
+                columns = cols, rows = rs.Rows, fetched = partial ? rs.Columns.Select(x => x.Name).ToList() : null,
+                keyColumns = m.KeyColumns, keySource = m.KeySource, estimatedRows = m.EstimatedRows, isView = m.IsView,
+            };
         }));
 
         s.MapPost("/rows", (string sid, RowsRequest req, ConnectionManager cm, CancellationToken ct) => Run(async log =>

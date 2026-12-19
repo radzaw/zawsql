@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 import { PORT, TOKEN } from './env.mjs';
 
 // Starts ZawSQL headless (no app window) with a fixed token. ZAWSQL_CMD overrides the start command,
-// e.g. to run a published binary instead of `dotnet run`.
+// e.g. to run a published binary instead of `cargo run`.
 export default defineConfig({
   testDir: '.',
   timeout: 60_000,
@@ -18,9 +18,9 @@ export default defineConfig({
   },
   webServer: {
     command: process.env.ZAWSQL_CMD
-      ?? `dotnet run --project ../../src/ZawSQL -c Release -- --no-browser --port ${PORT} --token ${TOKEN} --config ./.e2e-config`,
+      ?? `cargo run --release --manifest-path ../../Cargo.toml -- --no-browser --port ${PORT} --token ${TOKEN} --config ./.e2e-config`,
     url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: !process.env.CI,
-    timeout: 240_000,
+    timeout: 900_000 // the first start compiles the app,
   },
 });
