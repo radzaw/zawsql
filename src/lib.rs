@@ -1,0 +1,44 @@
+//! ZawSQL: a lightweight MySQL / MariaDB desktop client. The backend is a local web server that talks to the
+//! database; the UI is HTML/CSS/JS embedded in the executable and shown in a native window.
+
+pub mod api;
+pub mod app;
+pub mod authenticode;
+pub mod binlog;
+pub mod browser;
+pub mod claude_cli;
+pub mod connections;
+pub mod data_gen;
+pub mod db;
+pub mod dumper;
+pub mod error;
+pub mod exec;
+pub mod explainer;
+pub mod fragmentation;
+pub mod health_report;
+pub mod heartbeat;
+pub mod importer;
+pub mod insight;
+pub mod maintenance;
+pub mod multi_run;
+pub mod options;
+pub mod query_stats;
+pub mod read_only_guard;
+pub mod replication;
+pub mod row_writer;
+pub mod server_info;
+pub mod server_logs;
+pub mod server_monitor;
+pub mod server_settings;
+pub mod session_import;
+pub mod sessions;
+pub mod sqllog;
+pub mod ssh;
+pub mod table_meta;
+pub mod tabtx;
+pub mod updater;
+pub mod user_admin;
+pub mod util;
+pub mod values;
+pub mod window;
+pub mod xml;

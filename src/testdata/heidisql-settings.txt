@@ -1,0 +1,31 @@
+Servers\Local\Host<|||>1<|||>127.0.0.1
+Servers\Local\User<|||>1<|||>root
+Servers\Local\Password<|||>1<|||>7668667568773
+Servers\Local\Port<|||>1<|||>3307
+Servers\Local\NetType<|||>3<|||>0
+Servers\Local\Compressed<|||>3<|||>1
+Servers\Local\Databases<|||>1<|||>shop;crm
+Servers\Local\Comment<|||>1<|||>line one<{{{><}}}>line two
+Servers\Local\TreeBackground<|||>3<|||>33023
+Servers\Customers<|||>3<|||>1
+Servers\Customers\Folder<|||>3<|||>1
+Servers\Customers\Acme prod\Host<|||>1<|||>10.0.0.5
+Servers\Customers\Acme prod\User<|||>1<|||>app
+Servers\Customers\Acme prod\Password<|||>1<|||>
+Servers\Customers\Acme prod\LoginPrompt<|||>3<|||>1
+Servers\Customers\Acme prod\NetType<|||>3<|||>2
+Servers\Customers\Acme prod\SSHtunnelHost<|||>1<|||>bastion.acme.com
+Servers\Customers\Acme prod\SSHtunnelHostPort<|||>3<|||>2222
+Servers\Customers\Acme prod\SSHtunnelUser<|||>1<|||>deploy
+Servers\Customers\Acme prod\SSHtunnelPrivateKey<|||>1<|||>C:\keys\acme.ppk
+Servers\Customers\Acme prod\SSL_Active<|||>3<|||>1
+Servers\Customers\Acme prod\SSL_CA<|||>1<|||>C:\certs\ca.pem
+Servers\Reporting PG\Host<|||>1<|||>pg.local
+Servers\Reporting PG\NetType<|||>3<|||>8
+Servers\Pipe\Host<|||>1<|||>.
+Servers\Pipe\NetType<|||>3<|||>1
+Servers\Tunnel off\Host<|||>1<|||>db.internal
+Servers\Tunnel off\NetType<|||>3<|||>2
+Servers\Tunnel off\SSHtunnelActive<|||>3<|||>0
+Servers\Tunnel off\SSHtunnelHost<|||>1<|||>ignored
+LastSessions<|||>1<|||>Local

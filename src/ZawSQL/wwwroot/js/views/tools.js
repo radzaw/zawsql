@@ -665,6 +665,6 @@ export function aboutDialog(version) {
     body: h('div', { class: 'about' },
       h('div', { class: 'about-logo' }, h('img', { src: 'logo.svg', width: 64, height: 64, alt: 'ZawSQL' })),
       h('div', null, h('h2', null, 'ZawSQL'), h('p', null, 'A lightweight MySQL / MariaDB client.'),
-        version ? h('p', null, `Version ${version.version} (${version.rid})${version.signer ? ` · signed by ${version.signer}` : ''}`) : '', h('p', { class: 'muted' }, 'C# / ASP.NET Core backend with a browser-hosted UI. Runs on Windows, Linux and macOS.'))),
+        version ? h('p', null, `Version ${version.version} (${version.rid})${version.signer ? ` · signed by ${version.signer}` : ''}`) : '', h('p', { class: 'muted' }, 'Written in Rust, with an HTML and JavaScript interface. Runs on Windows, Linux and macOS.'))),
   });
 }

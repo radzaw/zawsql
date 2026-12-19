@@ -1,0 +1,24 @@
+{
+  "folders": { "Prod": {} },
+  "connections": {
+    "mysql8-1": {
+      "provider": "mysql", "driver": "mysql8", "name": "Shop", "save-password": true, "read-only": false, "folder": "Prod",
+      "configuration": {
+        "host": "db.shop.com", "port": "3306", "database": "shop", "url": "jdbc:mysql://db.shop.com:3306/shop", "type": "prod", "auth-model": "native",
+        "handlers": {
+          "ssh_tunnel": { "type": "TUNNEL", "enabled": true, "save-password": true, "properties": { "host": "jump.shop.com", "port": 22, "authType": "PUBLIC_KEY", "keyPath": "/home/me/.ssh/id_ed25519" } },
+          "mysql_ssl": { "type": "CONFIG", "enabled": true, "properties": { "ssl.verify.server": "true" } }
+        }
+      }
+    },
+    "mariaDB-2": {
+      "provider": "mysql", "driver": "mariaDB", "name": "Maria local", "save-password": true, "read-only": true,
+      "configuration": { "host": "localhost", "port": "3307", "type": "dev", "user": "old", "password": "plain-old" }
+    },
+    "mysql8-3": {
+      "provider": "mysql", "driver": "mysql8", "name": "URL only", "save-password": false,
+      "configuration": { "url": "jdbc:mysql://url.example.com:3310/x", "type": "test" }
+    },
+    "postgres-jdbc-4": { "provider": "postgresql", "driver": "postgres-jdbc", "name": "PG", "configuration": { "host": "pg" } }
+  }
+}

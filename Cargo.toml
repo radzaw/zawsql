@@ -1,0 +1,82 @@
+[package]
+name = "zawsql"
+version = "1.0.0"
+edition = "2024"
+description = "Lightweight MySQL / MariaDB desktop client"
+publish = false
+default-run = "ZawSQL"
+
+[lib]
+name = "zawsql"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ZawSQL"
+path = "src/main.rs"
+
+[dependencies]
+aes = "0.9"
+aes-gcm = "0.11"
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+base64 = "0.22"
+bytes = "1"
+cbc = { version = "0.2", features = ["alloc"] }
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+des = "0.9"
+encoding_rs = "0.8"
+flate2 = { version = "1", default-features = false }
+futures-util = "0.3"
+getrandom = "0.4"
+indexmap = { version = "2", features = ["serde"] }
+md5 = "0.8"
+mime_guess = "2"
+mysql_async = { version = "0.37", default-features = false, features = ["minimal-rust", "native-tls-tls", "client_ed25519"] }
+quick-xml = "0.42"
+regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "stream", "json", "system-proxy"] }
+russh = { version = "0.66", default-features = false, features = [
+    "ring", "flate2", "cipher-aes-ctr", "cipher-aes-gcm", "cipher-3des", "kex-dh", "kex-ecdh", "kex-mlkem",
+    "key-rsa", "key-ecdsa", "key-encryption", "hash-sha1",
+] }
+rust-embed = { version = "8", features = ["debug-embed"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.11"
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["io", "rt"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+# Linux builds carry their own OpenSSL, so the executable doesn't depend on the distribution's version.
+[target.'cfg(target_os = "linux")'.dependencies]
+native-tls = { version = "0.2", features = ["vendored"] }
+# GTK and WebKitGTK are loaded at run time: without them the app still starts and uses a browser window.
+libloading = "0.9"
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+rfd = "0.18"
+tao = "0.38"
+wry = "0.58"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust",
+    "Win32_System_Console", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+] }
+winreg = "0.56"
+
+[build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+regex = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

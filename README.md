@@ -1,8 +1,8 @@
 # <img src="assets/icon/png/zawsql-64.png" width="40" height="40" alt="" align="top"> ZawSQL
 
-A lightweight MySQL / MariaDB desktop client in the spirit of HeidiSQL, written in C#.
+A lightweight MySQL / MariaDB desktop client in the spirit of HeidiSQL, written in Rust.
 
-The backend is an ASP.NET Core app that talks to the database (via [MySqlConnector](https://mysqlconnector.net/)). The UI is plain HTML/CSS/JS embedded in the executable, shown in a **native window** through [Photino](https://www.tryphotino.io) with the operating system's own web view: WebView2 on Windows, WKWebView on macOS and WebKitGTK on Linux. Its title bar follows the light or dark theme, and closing it quits the app. Where the web view isn't available (WebKitGTK not installed, or no display), ZawSQL falls back to a chromeless app-mode window of an installed Chromium browser (Chrome, Edge, Chromium or Brave).
+The backend is a small local web server ([axum](https://github.com/tokio-rs/axum)) that talks to the database (via [mysql_async](https://github.com/blackbeam/mysql_async)). The UI is plain HTML/CSS/JS embedded in the executable, shown in a **native window** with the operating system's own web view: WebView2 on Windows, WKWebView on macOS and WebKitGTK on Linux. Its title bar follows the light or dark theme, and closing it quits the app. Where the web view isn't available (WebKitGTK not installed, or no display), ZawSQL falls back to a chromeless app-mode window of an installed Chromium browser (Chrome, Edge, Chromium or Brave).
 
 ![ZawSQL main window: object tree, database tab listing all tables with rows, size, engine and collation, and the SQL log](docs/database-view.webp)
 
@@ -188,14 +188,14 @@ The backend is an ASP.NET Core app that talks to the database (via [MySqlConnect
 
 ## Requirements
 
-- To build: [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- To build: [Docker](https://docs.docker.com/get-docker/) (the Rust compiler runs in a container), or a [Rust toolchain](https://rustup.rs)
 - To run a published build: nothing on Windows 10 and 11 (self-contained; the WebView2 runtime comes with Windows) or macOS. On Linux the native window needs WebKitGTK 4.1 and libnotify (`sudo apt install libwebkit2gtk-4.1-0 libnotify4` on Debian and Ubuntu); without them a Chromium-based browser is used for the window (Chrome, Edge, Chromium, Brave), or the default browser.
 
 ## Run from source
 
 ```sh
 cd src/ZawSQL
-dotnet run
+cargo run
 ```
 
 ## Build standalone executables
@@ -206,13 +206,13 @@ dotnet run
 ./publish.sh linux-x64       # just one platform
 ```
 
-Output goes to `dist/<runtime>/`, one self-contained file per platform (about 50 MB). No .NET installation is needed on the target machine.
+Output goes to `dist/<runtime>/`, one self-contained file per platform. The scripts run the compiler in a Docker container (`docker/Dockerfile`), so nothing but Docker is needed and any machine can build all five platforms. Building the Windows version downloads Microsoft's C runtime and Windows SDK, whose license you accept by doing so. `NATIVE=1 ./publish.sh <runtime>` uses the Rust toolchain of the machine instead; that is what CI does. On Windows, `run.bat` builds and starts the app.
 
-> **Windows note:** Smart App Control / application-control policies may block a self-built, unsigned `ZawSQL.exe`. The release builds are signed (see [Code signing](#code-signing-windows)). For your own builds, either sign the executable or run the framework-dependent build with `dotnet ZawSQL.dll` (`./publish.ps1 -FrameworkDependent`).
+> **Windows note:** Smart App Control / application-control policies may block a self-built, unsigned `ZawSQL.exe`. The release builds are signed (see [Code signing](#code-signing-windows)). For your own builds, sign the executable.
 
 ### App icon
 
-The icon (a database carrying the Z of ZawCloud, on the ZawCloud gradient tile) lives in `assets/icon`: `zawsql.svg` for 48 px and up, `zawsql-small.svg` for 32 px and below. `build-icons.mjs` renders them into PNGs (`assets/icon/png`, 16–512 px, for Linux and macOS packaging) and `src/ZawSQL/zawsql.ico` (16–256 px), which is embedded into `ZawSQL.exe`. The SDK only embeds it when building on Windows, so CI builds the Windows package on a Windows runner. After changing an SVG:
+The icon (a database carrying the Z of ZawCloud, on the ZawCloud gradient tile) lives in `assets/icon`: `zawsql.svg` for 48 px and up, `zawsql-small.svg` for 32 px and below. `build-icons.mjs` renders them into PNGs (`assets/icon/png`, 16–512 px, for Linux and macOS packaging) and `src/ZawSQL/zawsql.ico` (16–256 px), which is embedded into `ZawSQL.exe`. After changing an SVG:
 
 ```sh
 cd tests/e2e && npm ci && npx playwright install chromium
@@ -226,8 +226,8 @@ cp ../../assets/icon/png/zawsql-256.png ../../src/ZawSQL/wwwroot/icon-256.png
 
 | Suite | What it covers | Command |
 | --- | --- | --- |
-| C# unit tests | read-only guard, SQL log timing, `SHOW GRANTS` parser, value formatting and quoting, encrypted session store, library file and backup, HTTP layer (token, static files, sessions, state, library), update checks (version comparison, checksum verification, publisher rule, Authenticode on Windows, executable swap, a fake release feed, release notes since a version), health report account parsing, manual-commit transactions (statement effects on the open transaction), session import (HeidiSQL settings and password decoding, DBeaver data sources and encrypted credentials, Workbench connections.xml, read → pick → save without passwords reaching the page), CSV/.xlsx reading, encoding and delimiter detection, type guessing, value conversion | `dotnet test` |
-| C# integration tests | browsing, statement durations in the SQL log, partitions and subpartitions as the servers report them, data formatting, row edits, queries and cancel, dump plus re-import, read-only enforcement, user manager, partitions, table maintenance, server monitor sampling, session flags, SSH tunnels (password, keys, host key checks), CSV/Excel import (new and existing tables, duplicate-key modes, row-numbered errors, all-or-nothing rollback), slow query and lock insight (digests, row and metadata lock waits, deadlocks, slow log table), Visual EXPLAIN (JSON plan, tabular EXPLAIN, ANALYZE, read-only rules), replication status (live replica: threads, lag, GTIDs, stop/start, a replication error and its recovery), manual-commit tabs (isolation from other connections, commit, rollback, implicit commits, grid edits in the transaction, a lost connection, a closed window freeing its locks), running on several servers (connected and temporarily connected sessions, per-server errors, a wrong or unsaved password, read-only sessions, stopping at the first error, stopping a run), health report facts (tables, indexes, auto-increment, accounts, a user without access to mysql.user) | `dotnet test` with `ZAWSQL_TEST_HOST` set (see below) |
+| Unit tests | read-only guard, SQL log timing, `SHOW GRANTS` parser, value formatting and quoting, encrypted session store, library file and backup, HTTP layer (token, static files, sessions, state, library), update checks (version comparison, checksum verification, publisher rule, Authenticode on Windows, executable swap, a fake release feed, release notes since a version), health report account parsing, manual-commit transactions (statement effects on the open transaction), session import (HeidiSQL settings and password decoding, DBeaver data sources and encrypted credentials, Workbench connections.xml, read → pick → save without passwords reaching the page), CSV/.xlsx reading, encoding and delimiter detection, type guessing, value conversion | `cargo test` |
+| Integration tests (`tests/api`) | browsing, statement durations in the SQL log, partitions and subpartitions as the servers report them, data formatting, row edits, queries and cancel, dump plus re-import, read-only enforcement, user manager, partitions, table maintenance, server monitor sampling, session flags, SSH tunnels (password, keys, host key checks), CSV/Excel import (new and existing tables, duplicate-key modes, row-numbered errors, all-or-nothing rollback), slow query and lock insight (digests, row and metadata lock waits, deadlocks, slow log table), Visual EXPLAIN (JSON plan, tabular EXPLAIN, ANALYZE, read-only rules), replication status (live replica: threads, lag, GTIDs, stop/start, a replication error and its recovery), manual-commit tabs (isolation from other connections, commit, rollback, implicit commits, grid edits in the transaction, a lost connection, a closed window freeing its locks), running on several servers (connected and temporarily connected sessions, per-server errors, a wrong or unsaved password, read-only sessions, stopping at the first error, stopping a run), health report facts (tables, indexes, auto-increment, accounts, a user without access to mysql.user) | `cargo test` with `ZAWSQL_TEST_HOST` set (see below) |
 | UI unit tests | SQL splitter, SQL log filtering and export (sessions, USE tracking, what EXPLAIN accepts, errors with their statements, the .sql file), safety classifier, highlighter, cell previews (when they show, JSON indenting, long values, placement), partition and subpartition SQL (server-named and named subpartitions, appending, REORGANIZE for option changes, validation, what stays read-only), reading partition and subpartition options from SHOW CREATE TABLE (real MySQL and MariaDB output), user-manager SQL, grid export, monitor rates and axis scales, snippet expansion, library grouping and import, SQL formatter (layout, keyword case, comments, stored programs, round-trip safety), log timestamps, query parameters (finding them outside strings and comments, literals per type, binding, remembered values), import column matching and validation, query statistics snapshots and lock summaries, EXPLAIN plan parsing for MySQL and MariaDB (from real captured plans) and EXPLAIN ANALYZE trees, replication health, lag and advice, update notices and release-note rendering, when to show "What's new", manual-commit status and defaults, combining results from several servers (Server column, differing columns, summary, picker), server groups (saving, replacing, deleted sessions, matching the selection), the recent WHERE filter list (order, limits, forgetting), slow statement markers (duration format, thresholds, stepping through them), health report checks (against facts captured from MySQL and MariaDB: every check, end-of-life dates, redundant-index rules, a busy server, the saved HTML) | `cd tests/js && npm test` (Node 22+, no dependencies) |
 | End-to-end | real browser: session manager, grid editing, full text of a cell on hover, query tab and in-place result editing, WHERE-less DELETE guard, SQL log timestamps (format, hiding them), slow statement markers (threshold, duration, hover, next, off), SQL log line actions (EXPLAIN on the right session, open in a tab) and find bar (text, errors, saving the shown lines), recent WHERE filters (remembered after they run, picked by mouse and keyboard), query parameters (types, validation, preview, remembered values), manual commit (rollback, commit, running right after switching, ending a transaction), running on several servers (picker, confirmation, combined result and summary), server groups (save, select, run from the toolbar and the Query menu, delete), saved queries and snippets, SQL formatter, Visual EXPLAIN, table editor, partition editor (adding, naming and checking subpartitions, subpartition options through the dialog), table maintenance, server monitor (charts, tooltips, table view), replication status, server health report (findings, filters, fix in a query tab, saved HTML), session import from a HeidiSQL export and connecting with it, user manager, dark mode, performance panel (top queries, killing a lock holder), CSV import wizard, SSH tunnel, no JS errors | `cd tests/e2e && npm ci && npx playwright install chromium && npx playwright test` |
 
@@ -236,13 +236,13 @@ Integration and end-to-end tests need a MySQL or MariaDB server, configured with
 ```sh
 docker run -d --name zawsql-test -e MYSQL_ROOT_PASSWORD=secret -p 3306:3306 mysql:8.4
 export ZAWSQL_TEST_HOST=127.0.0.1 ZAWSQL_TEST_PORT=3306 ZAWSQL_TEST_USER=root ZAWSQL_TEST_PASSWORD=secret
-dotnet test
+cargo test
 ```
 
-Without `ZAWSQL_TEST_HOST`, the integration tests are skipped. The SSH tunnel tests also need the throwaway SSH server from `tests/ssh` (see its README) and `ZAWSQL_TEST_SSH_*` variables. The replication tests need a replica of the test server: set `ZAWSQL_TEST_REPLICA_HOST` (and `ZAWSQL_TEST_REPLICA_PORT`) to it.
+Without `ZAWSQL_TEST_HOST`, the integration tests do nothing. The SSH tunnel tests also need the throwaway SSH server from `tests/ssh` (see its README) and `ZAWSQL_TEST_SSH_*` variables. The replication tests need a replica of the test server: set `ZAWSQL_TEST_REPLICA_HOST` (and `ZAWSQL_TEST_REPLICA_PORT`) to it.
 
 **CI** (`.github/workflows/ci.yml`) runs on every push and pull request, without starting any database containers:
-- build and unit tests on Windows, Linux and macOS (the integration tests skip themselves there)
+- build and unit tests on Windows, Linux and macOS (the integration tests do nothing there)
 - the UI unit tests on Node
 
 The integration and Playwright tests need a MySQL or MariaDB server, so run them locally, for example against throwaway Docker containers (`docker run -d -p 3306:3306 -e MYSQL_ROOT_PASSWORD=… mysql:8.4`, likewise `mariadb:11.4`).
@@ -304,7 +304,7 @@ ZawSQL [options]
   --token <value>   Fixed API token instead of a random one (for automation and tests)
 ```
 
-Configuration is stored in `%APPDATA%\ZawSQL` on Windows and `~/.config/ZawSQL` on Linux and macOS. The native window keeps its web view data in `webview/` there, the fallback browser window its profile in `browser/`.
+Configuration is stored in `%APPDATA%\ZawSQL` on Windows, `~/.config/ZawSQL` on Linux and `~/Library/Application Support/ZawSQL` on macOS. The native window keeps its web view data in `webview/` there, the fallback browser window its profile in `browser/`.
 
 ## Keyboard shortcuts
 
@@ -337,32 +337,42 @@ Configuration is stored in `%APPDATA%\ZawSQL` on Windows and `~/.config/ZawSQL` 
 ## Architecture
 
 ```
-src/ZawSQL/
-  Program.cs            host setup, token check, embedded static files, window launch
-  AppWindow.cs          the native window (Photino): close handshake, title bar theme, external links, file dialogs
-  Api.cs                minimal-API endpoints (/api/...)
-  ConnectionManager.cs  per-session main connection + pooled metadata connections
-  TableMeta.cs          columns / indexes / foreign keys / SHOW CREATE
-  RowWriter.cs          grid edits -> INSERT / UPDATE / DELETE
-  SqlDumper.cs          SQL export
-  Importer.cs           CSV / .xlsx reading, type guessing, batched import jobs
-  ServerMonitor.cs      status/variables/active-queries sample for the live monitor
-  Insight.cs            statement digests, slow log, lock waits, transactions, deadlocks
-  Explainer.cs          EXPLAIN FORMAT=JSON / ANALYZE for Visual EXPLAIN
-  Replication.cs        replica channels and primary status, normalized across MySQL and MariaDB
-  SessionStore.cs       saved sessions, UI state and the query library (JSON)
-  Heartbeat.cs          exits when the last browser window closes
-  BrowserLauncher.cs    fallback: finds Chrome/Edge/Chromium and opens an --app window
-  wwwroot/              UI (no build step, no external dependencies)
-    js/app.js           layout, menus, tabs, tree actions, autocompletion
-    js/grid.js          virtualized editable grid
-    js/editor.js        SQL editor (autocompletion, snippet tab stops)
-    js/library.js       saved queries and snippets: format, snippet expansion, import
-    js/sqlformat.js     SQL formatter (tokenizer, layout, keyword case, round-trip check)
-    js/views/*.js       Host, Database, Table, Data, Query tabs and dialogs
+src/
+  main.rs, app.rs       start-up, HTTP server, token check, embedded static files, window launch
+  options.rs            command line
+  api/*.rs              the HTTP endpoints (/api/...), one file per area
+  db.rs, values.rs      running SQL (text protocol), formatting values the way the UI expects
+  connections.rs        per-session main connection, query-tab connections, short-lived metadata connections
+  tabtx.rs              manual-commit tabs: what statements do to the open transaction
+  exec.rs, multi_run.rs query tabs: running statements, on one server or several
+  read_only_guard.rs    refuses statements that write in read-only sessions
+  table_meta.rs         columns / indexes / foreign keys / SHOW CREATE
+  row_writer.rs         grid edits -> INSERT / UPDATE / DELETE
+  dumper.rs             SQL export
+  importer/             CSV / .xlsx reading, type guessing, batched import jobs
+  session_import.rs     sessions of HeidiSQL, DBeaver and MySQL Workbench
+  server_monitor.rs     status/variables/active-queries sample for the live monitor
+  insight.rs            statement digests, slow log, lock waits, transactions, deadlocks
+  explainer.rs          EXPLAIN FORMAT=JSON / ANALYZE for Visual EXPLAIN
+  replication.rs        replica channels and primary status, normalized across MySQL and MariaDB
+  claude_cli.rs         Ask Claude: runs the installed claude program, without tools
+  ssh.rs                SSH tunnels
+  sessions.rs           saved sessions, UI state and the query library (JSON)
+  updater.rs            update check, download, verification and swapping the executable
+  heartbeat.rs          exits when the last browser window closes
+  window/               the native window: wry on Windows and macOS, WebKitGTK loaded at run time on Linux
+  browser.rs            fallback: finds Chrome/Edge/Chromium and opens an --app window
+src/ZawSQL/wwwroot/     UI (no build step, no external dependencies)
+  js/app.js             layout, menus, tabs, tree actions, autocompletion
+  js/grid.js            virtualized editable grid
+  js/editor.js          SQL editor (autocompletion, snippet tab stops)
+  js/library.js         saved queries and snippets: format, snippet expansion, import
+  js/sqlformat.js       SQL formatter (tokenizer, layout, keyword case, round-trip check)
+  js/views/*.js         Host, Database, Table, Data, Query tabs and dialogs
+tests/api/              integration tests of the HTTP API (unit tests are in the source files)
 ```
 
-Each connected session has one **main connection**. Query tabs and grid edits run on it, so `USE`, variables, temporary tables and transactions persist as in HeidiSQL. Tree browsing and metadata use short-lived pooled connections, so they don't wait for a long-running query.
+Each connected session has one **main connection**. Query tabs and grid edits run on it, so `USE`, variables, temporary tables and transactions persist as in HeidiSQL. Tree browsing and metadata use short-lived connections of their own, so they don't wait for a long-running query.
 
 ## Not (yet) implemented
 
@@ -370,4 +380,4 @@ SSH agent / jump-host chains, old binary Excel .xls files (save them as .xlsx or
 
 ## Credits
 
-The native window uses [Photino](https://github.com/tryphotino/photino.NET) (Apache-2.0).
+The native window uses [wry and tao](https://github.com/tauri-apps/wry) (Apache-2.0 or MIT) on Windows and macOS.
