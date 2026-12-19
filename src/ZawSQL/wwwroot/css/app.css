@@ -426,6 +426,8 @@ body.dragging-col, body.dragging-col * { cursor: grabbing !important; user-selec
 .grid.ctrl-down .gc.link:hover { cursor: pointer; text-decoration: underline solid; color: var(--accent); }
 .ic-fk { color: #8b5cf6; }
 :root[data-theme="dark"] .ic-fk { color: #b69cff; }
+/* Other cells of the current cell's column with the same value (an unsaved edit keeps its colour). */
+.gc.same { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
 .gc.changed { background: var(--changed); }
 .gc.sel { background: var(--accent-soft); }
 .grid-body:focus .gc.focus, .gc.focus { background: var(--accent); color: var(--accent-ink); }

@@ -13,6 +13,9 @@ import { dataGenDialog } from './datagen.js';
 
 const BACK_LIMIT = 50;
 
+/** The hidden columns of a layout as the /data `hide` parameter (a JSON array), '' when none are hidden. */
+const hideKey = l => (l?.hidden?.length ? JSON.stringify([...l.hidden].sort()) : '');
+
 export class DataView {
   constructor(app) {
     this.app = app;
@@ -78,7 +81,12 @@ export class DataView {
       },
       onLinkClick: (r, c) => this.followCell(r, c),
       arrange: true,
-      onLayout: l => { this.colLayout = l; this.rememberView(); },
+      onLayout: l => {
+        this.colLayout = l;
+        this.rememberView();
+        // Hidden columns are left out of the SELECT: showing or hiding one reads the rows again.
+        if (hideKey(l) !== this.loadedHide) this.reloadColumns();
+      },
     });
     // SELECT * returns the table's columns in table order, so grid columns map 1:1 to the re-read row.
     this.editor = new RowEditor(app, {
@@ -125,6 +133,7 @@ export class DataView {
       if (this.where) this.filterBox.style.display = '';
       this.cols = [];
       this.meta = null;
+      this.fetched = null;
       this.load();
       this.loadRelations();
     }
@@ -224,20 +233,40 @@ export class DataView {
 
   refresh() { return this.target && this.load(); }
 
-  async load(append = false) {
+  /** After columns were shown or hidden: unsaved row edits go in first, then the rows are read with the new SELECT list. */
+  async reloadColumns() {
+    for (const row of this.rows.filter(x => x.$dirty)) {
+      if (!(await this.editor.postRow(row))) return;
+    }
+    this.load(false, { keepPos: true });
+  }
+
+  async load(append = false, { keepPos = append } = {}) {
     const t = this.target;
     if (!t) return;
     const key = this.key;
     const limit = this.showAll ? 0 : this.app.prefs.rowsPerPage;
+    const hide = hideKey(this.colLayout);
     this.info.textContent = 'Loading…';
     try {
       const r = await get(`/s/${t.sid}/data`, {
         db: t.db, table: t.table,
         offset: append ? this.rows.length : 0, limit,
         order: this.sort?.col, dir: this.sort?.dir, where: this.where,
+        hide: hide || undefined,
       });
       if (key !== this.key) return;
+      this.loadedHide = hide;
       const sameCols = this.cols.length === r.columns.length && this.cols.every((c, i) => c.name === r.columns[i].name);
+      // Only some columns read (the rest are hidden): rows get the table's full width, left-out cells undefined.
+      const prevFetched = this.fetched;
+      this.fetched = null;
+      if (r.fetched) {
+        const at = new Map(r.fetched.map((n, i) => [n, i]));
+        const from = r.columns.map(c => at.get(c.name) ?? -1);
+        this.fetched = new Set(from.flatMap((j, i) => (j >= 0 ? [i] : [])));
+        r.rows = r.rows.map(sr => from.map(j => (j >= 0 ? sr[j] : undefined)));
+      }
       this.meta = r;
       this.cols = r.columns.map(c => ({
         name: c.name,
@@ -254,7 +283,13 @@ export class DataView {
       this.sort = withExistingSort({ sort: this.sort }, this.cols.map(c => c.name)).sort;
       const sc = this.sort ? this.cols.findIndex(c => c.name === this.sort.col) : -1;
       this.grid.sort = sc >= 0 ? { c: sc, dir: this.sort.dir } : null;
-      this.grid.setData(this.cols, this.rows, { keepWidths: sameCols, keepPos: append, layout: this.colLayout });
+      this.grid.setData(this.cols, this.rows, { keepWidths: sameCols, keepPos, layout: this.colLayout });
+      // A column shown again has its values now: size it to them rather than to its empty header.
+      if (sameCols && prevFetched) {
+        const grown = this.cols.map((_, i) => i).filter(i => !prevFetched.has(i) && (!this.fetched || this.fetched.has(i)));
+        for (const i of grown) this.grid.widths[i] = this.grid.measureCol(i);
+        if (grown.length) { this.grid.renderHeader(); this.grid.render(); }
+      }
       this.markLinks();
       this.updateInfo();
       // Only views that loaded are remembered, so a broken filter isn't brought back next time.
@@ -276,6 +311,7 @@ export class DataView {
     let s = `${t.db}.${t.table}: `;
     s += est != null ? `${fmtNum(est)} rows total (approximately)` : 'view';
     s += this.where ? `, ${fmtNum(this.rows.length)} matching filter` : `, ${fmtNum(this.rows.length)} shown`;
+    if (this.grid.hidden.size) s += `, ${fmtNum(this.grid.order.length)} of ${fmtNum(this.cols.length)} columns`;
     if (this.app.isReadOnly(t.sid)) s += ' – read-only session';
     else if (this.meta?.isView) s += ' – read only';
     else if (this.meta?.keySource === 'none') s += ' – no unique key, edits use all columns';
@@ -356,6 +392,22 @@ export class DataView {
     ] : [{ label: `No filters used on ${this.target.table} yet`, disabled: true }]);
   }
 
+  // ---------- columns left out of the SELECT ----------
+
+  /** Indexes of the columns the rows hold values for, in table order. */
+  loadedCols() { return this.cols.map((_, i) => i).filter(i => !this.fetched || this.fetched.has(i)); }
+
+  /** [columns, rows] narrowed to the column indexes `idx`. */
+  project(idx, rows) {
+    return [idx.map(i => this.cols[i]), rows.map(r => idx.map(i => r[i]))];
+  }
+
+  /** The export gets the shown columns, in the order shown (hidden ones weren't read). */
+  exportRows() {
+    const [columns, rows] = this.project(this.grid.order.filter(i => !this.fetched || this.fetched.has(i)), this.rows);
+    exportGridDialog(this.app, { columns, rows, selected: this.grid.selectedRowIndexes(), name: this.target.table });
+  }
+
   // ---------- context menu ----------
 
   ctx(e, p) {
@@ -364,7 +416,7 @@ export class DataView {
     const v = p.r >= 0 ? this.rows[p.r]?.[p.c] : undefined;
     const items = [
       { label: 'Copy', icon: 'copy', shortcut: 'Ctrl+C', onClick: () => this.grid.copy() },
-      { label: 'Copy rows as INSERT', onClick: () => this.grid.copy(rowsToSql(this.target.table, this.cols, this.grid.selectedRowIndexes().map(i => this.rows[i]))) },
+      { label: 'Copy rows as INSERT', onClick: () => this.grid.copy(rowsToSql(this.target.table, ...this.project(this.loadedCols(), this.grid.selectedRowIndexes().map(i => this.rows[i])))) },
       '-',
       { label: 'Choose columns…', icon: 'columns', onClick: () => this.grid.chooseColumns() },
       col && { label: `Hide column ${col.name}`, disabled: this.grid.order.length <= 1, onClick: () => this.grid.setHidden(p.c, true) },
@@ -400,7 +452,7 @@ export class DataView {
     }
     items.push('-',
       !this.meta?.isView && { label: 'Generate test data…', icon: 'sparkle', disabled: this.app.isReadOnly(this.target.sid), onClick: () => dataGenDialog(this.app, this.target.sid, this.target.db, this.target.table) },
-      { label: 'Export grid rows…', icon: 'export', onClick: () => exportGridDialog(this.app, { columns: this.cols, rows: this.rows, selected: this.grid.selectedRowIndexes(), name: this.target.table }) },
+      { label: 'Export grid rows…', icon: 'export', onClick: () => this.exportRows() },
       { label: 'Refresh', icon: 'refresh', shortcut: 'F5', onClick: () => this.load() });
     contextMenu(e.clientX, e.clientY, items);
   }

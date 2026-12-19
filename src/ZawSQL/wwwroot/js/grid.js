@@ -143,6 +143,7 @@ export class Grid {
     const n = Math.min(this.rows.length, sampleRows);
     for (let r = 0; r < n; r++) {
       const v = this.rows[r][i];
+      if (v === undefined) continue;
       const t = v == null ? '(NULL)' : this.cellText(v, c);
       if (t.length > 100) { w = Math.max(w, 360); break; }
       w = Math.max(w, measureCtx.measureText(t).width + 20);
@@ -317,6 +318,8 @@ export class Grid {
     const r1 = Math.min(this.rows.length, Math.ceil((top + height) / this.rh) + 4);
     const sel = this.selRect();
     const multi = sel && (sel.r1 !== sel.r2 || sel.c1 !== sel.c2);
+    // With one cell selected, other cells of its column holding the same value are marked.
+    const same = multi ? null : this.sameValue();
     const out = [];
     for (let r = r0; r < r1; r++) {
       const row = this.rows[r];
@@ -335,6 +338,7 @@ export class Grid {
         let ccls = 'gc k-' + (col.kind || 'text');
         let txt;
         if (row.$new && row.$set && !row.$set.has(c)) { txt = '(default)'; ccls += ' null'; }
+        else if (v === undefined) txt = ''; // not read (a column just shown, until its values arrive)
         else if (v == null) { txt = '(NULL)'; ccls += ' null'; }
         else {
           txt = esc(this.cellText(v, col));
@@ -342,6 +346,7 @@ export class Grid {
         }
         if (multi && r >= sel.r1 && r <= sel.r2 && p >= sel.c1 && p <= sel.c2) ccls += ' sel';
         if (r === this.cur.r && c === this.cur.c) ccls += ' focus';
+        else if (same && c === same.c && v === same.v && !(row.$new && row.$set && !row.$set.has(c))) ccls += ' same';
         if (row.$changed?.has(c)) ccls += ' changed';
         out.push(`<div class="${ccls}" style="width:${this.widths[c]}px">${txt}</div>`);
       }
@@ -351,6 +356,16 @@ export class Grid {
     const showEmpty = !this.rows.length && this.o.emptyText;
     this.emptyEl.textContent = showEmpty ? this.o.emptyText : '';
     this.emptyEl.style.display = showEmpty ? '' : 'none';
+  }
+
+  /** The current cell's column and value, when it has one to match (not NULL, not an unset new-row default). */
+  sameValue() {
+    const { r, c } = this.cur;
+    const row = this.rows[r];
+    if (!row || c < 0) return null;
+    const v = row[c];
+    if (v == null || (row.$new && row.$set && !row.$set.has(c))) return null;
+    return { c, v };
   }
 
   onHover(e) {
